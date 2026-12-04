@@ -1,0 +1,32 @@
+// Figure 13.1: kpatch-build pipeline, from exact kernel sources to a deployable livepatch module
+digraph kpatch_build_pipeline {
+  rankdir=TB;
+  graph [fontname="DejaVu Sans", fontsize=11, nodesep=0.35, ranksep=0.45, bgcolor="transparent"];
+  node  [fontname="DejaVu Sans", fontsize=10, shape=box, style="rounded,filled", fillcolor="#eef3fb", color="#4a6fa5", penwidth=1.1, margin="0.15,0.07"];
+  edge  [fontname="DejaVu Sans", fontsize=9, color="#4a6fa5", arrowsize=0.7];
+
+  src     [label="Exact kernel sources\n+ /boot/config-$(uname -r)", fillcolor="#fdf3e1", color="#c08a2b"];
+  apply   [label="Apply fix.patch"];
+  orig    [label="Original build\n-ffunction-sections\n-fdata-sections"];
+  patched [label="Patched build\nkpatch-cc captures the\nmodified .o files"];
+  debug   [label="vmlinux debuginfo\nlocal symbols, sympos", fillcolor="#fdf3e1", color="#c08a2b"];
+  cdo     [label="create-diff-object\nper .o pair", shape=diamond, style=filled, fillcolor="#ffffff"];
+  link    [label="ld -r -> output.o\n+ livepatch-patch-hook.c"];
+  err     [label="ERROR: rewrite the patch\n(shadow variable, callback)", fillcolor="#fbe9e7", color="#b5533c"];
+  klp     [label="create-klp-module\n.klp.rela.* / .klp.sym.*"];
+  ko      [label="livepatch-fix.ko\nmodinfo: livepatch: Y"];
+  sign    [label="PKCS#7 signature\n(section 14)", fillcolor="#fdf3e1", color="#c08a2b"];
+  test    [label="Test on a VM with the identical kernel,\nthen deploy", fillcolor="#e6f4ea", color="#3c8d5a"];
+
+  { rank=same; orig; patched; debug; }
+
+  src -> orig;
+  src -> apply;
+  apply -> patched;
+  orig -> cdo;
+  patched -> cdo;
+  debug -> cdo;
+  cdo -> link [label="CHANGED / NEW\nfunctions"];
+  cdo -> err  [label="modified global data,\n__init,\nnon-selectable section", color="#b5533c", fontcolor="#b5533c"];
+  link -> klp -> ko -> sign -> test;
+}

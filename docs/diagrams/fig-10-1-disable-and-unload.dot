@@ -1,0 +1,31 @@
+// Figure 10.1: Disabling and unloading a livepatch (sequence)
+digraph fig_10_1 {
+  rankdir=TB;
+  graph [fontname="DejaVu Sans", fontsize=11, nodesep=0.35, ranksep=0.45, bgcolor="transparent"];
+  node  [fontname="DejaVu Sans", fontsize=10, shape=box, style="rounded,filled", fillcolor="#eef3fb", color="#4a6fa5", penwidth=1.1, margin="0.15,0.07"];
+  edge  [fontname="DejaVu Sans", fontsize=9, color="#4a6fa5", arrowsize=0.7];
+  actors [shape=plaintext, style="", fontsize=9, label=<<table border="0" cellborder="1" cellspacing="4" cellpadding="4">
+    <tr><td bgcolor="#f2eefb"><b>Admin</b></td>
+        <td bgcolor="#eef3fb"><b>sysfs enabled</b></td>
+        <td bgcolor="#eef3fb"><b>livepatch core</b></td>
+        <td bgcolor="#eef3fb"><b>Tasks</b></td>
+        <td bgcolor="#eef3fb"><b>ftrace</b></td>
+        <td bgcolor="#eef3fb"><b>Module loader</b></td></tr></table>>];
+  s1 [label="1. Admin -> sysfs enabled:\necho 0 > enabled", fillcolor="#f2eefb", color="#6b4fa5"];
+  s2 [label="2. sysfs enabled -> livepatch core:\n__klp_disable_patch()"];
+  s3 [label="3. livepatch core -> livepatch core:\npre_unpatch callbacks"];
+  s4 [label="4. livepatch core -> Tasks:\nklp_init_transition(KLP_UNPATCHED) + TIF_PATCH_PENDING"];
+  subgraph cluster_loop {
+    label="loop [until convergence]"; style="rounded,dashed"; color="#4a6fa5"; fontsize=9;
+    s5 [label="5. Tasks -> livepatch core (reply):\nsafe stack / return to user -> patch_state = UNPATCHED"];
+  }
+  s6 [label="6. livepatch core -> ftrace:\nunregister_ftrace_function() -> NOP restored"];
+  s7 [label="7. livepatch core -> livepatch core:\npost_unpatch callbacks (klp_shadow_free_all...)"];
+  s8 [label="8. livepatch core -> Admin (reply):\nenabled = 0, transition = 0"];
+  s9 [label="9. Admin -> Module loader:\nrmmod livepatch_x", fillcolor="#f2eefb", color="#6b4fa5"];
+  s10 [label="10. Module loader -> livepatch core:\nklp_free_patch: sysfs kobjects removed"];
+  fin [label="K taint kept until reboot", fillcolor="#fdf3e1", color="#c08a2b"];
+
+  actors -> s1 [style=invis];
+  s1 -> s2 -> s3 -> s4 -> s5 -> s6 -> s7 -> s8 -> s9 -> s10 -> fin;
+}

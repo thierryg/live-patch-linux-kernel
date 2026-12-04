@@ -1,0 +1,25 @@
+// Figure 8.2: Cumulative patch (atomic replace) sequence
+digraph fig_8_2 {
+  rankdir=TB;
+  graph [fontname="DejaVu Sans", fontsize=11, nodesep=0.35, ranksep=0.45, bgcolor="transparent"];
+  node  [fontname="DejaVu Sans", fontsize=10, shape=box, style="rounded,filled", fillcolor="#eef3fb", color="#4a6fa5", penwidth=1.1, margin="0.15,0.07"];
+  edge  [fontname="DejaVu Sans", fontsize=9, color="#4a6fa5", arrowsize=0.7];
+  actors [shape=plaintext, style="", fontsize=9, label=<<table border="0" cellborder="1" cellspacing="4" cellpadding="4">
+    <tr><td bgcolor="#eef3fb"><b>Patch v1</b><br/>(f1, f2 replaced)</td>
+        <td bgcolor="#eef3fb"><b>Patch v2 replace=true</b><br/>(f1, f3)</td>
+        <td bgcolor="#eef3fb"><b>livepatch core</b></td>
+        <td bgcolor="#eef3fb"><b>ftrace</b><br/>func_stack</td></tr></table>>];
+  init [label="Initial state: f1->v1, f2->v1", fillcolor="#fdf3e1", color="#c08a2b"];
+  s1 [label="1. Patch v2 -> livepatch core:\nklp_enable_patch() with replace=true"];
+  s2 [label="2. livepatch core -> livepatch core:\nklp_add_nops(): f2 missing from v2 -> \"nop\" klp_func"];
+  s3 [label="3. livepatch core -> ftrace func_stack:\npush v2: f1->v2, f3->v2, f2->original (nop)"];
+  s4 [label="4. livepatch core -> livepatch core:\ntask transition (see 8.1)"];
+  s5 [label="5. livepatch core -> Patch v1:\nklp_discard_replaced_patches(): v1 disabled"];
+  n5 [label="v1 module without references ->\nrmmod possible", shape=note, style=filled, fillcolor="#ffffff"];
+  fin [label="Final state: f1->v2, f3->v2, f2 = original code", fillcolor="#e6f4ea", color="#3c8d5a"];
+
+  actors -> init [style=invis];
+  init -> s1 -> s2 -> s3 -> s4 -> s5 -> fin;
+  s5 -> n5 [style=dashed, arrowhead=none];
+  { rank=same; s5; n5; }
+}

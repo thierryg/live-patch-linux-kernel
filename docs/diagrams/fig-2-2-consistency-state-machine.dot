@@ -1,0 +1,25 @@
+// Figure 2.2: Livepatch state machine (per-task consistency model)
+digraph fig_2_2 {
+  rankdir=TB;
+  graph [fontname="DejaVu Sans", fontsize=11, nodesep=0.35, ranksep=0.45, bgcolor="transparent"];
+  node  [fontname="DejaVu Sans", fontsize=10, shape=box, style="rounded,filled", fillcolor="#eef3fb", color="#4a6fa5", penwidth=1.1, margin="0.15,0.07"];
+  edge  [fontname="DejaVu Sans", fontsize=9, color="#4a6fa5", arrowsize=0.7];
+  start  [label="start", shape=circle, style=filled, fillcolor="#ffffff", color="#4a6fa5"];
+  unp1   [label="UNPATCHED"];
+  trans  [label="TRANSITION", fillcolor="#fdf3e1", color="#c08a2b"];
+  wait   [label="Waiting: retry every 1 s,\nfake signals after 15 attempts", style="rounded,filled,dashed"];
+  patched [label="PATCHED", fillcolor="#e6f4ea", color="#3c8d5a", penwidth=1.6];
+  untrans [label="UNTRANSITION", fillcolor="#fdf3e1", color="#c08a2b"];
+  unp2   [label="UNPATCHED"];
+  end    [label="end", shape=circle, style=filled, fillcolor="#ffffff", color="#4a6fa5"];
+
+  start -> unp1;
+  unp1 -> trans [label="klp_enable_patch():\nTIF_PATCH_PENDING set\non all tasks"];
+  trans -> unp1 [label="enabled=0 during the\ntransition:\nklp_reverse_transition", style=dashed];
+  trans -> wait [label="unreliable stack or\npatched function on the stack", style=dashed];
+  wait -> trans [style=dashed];
+  trans -> patched [label="all tasks have switched:\nklp_complete_transition()"];
+  patched -> untrans [label="echo 0 > enabled"];
+  untrans -> unp2 [label="all tasks back:\nftrace_ops removed"];
+  unp2 -> end [label="rmmod of the module"];
+}

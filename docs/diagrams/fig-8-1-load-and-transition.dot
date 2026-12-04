@@ -1,0 +1,39 @@
+// Figure 8.1: Loading a livepatch and per-task transition (sequence)
+digraph fig_8_1 {
+  rankdir=TB;
+  graph [fontname="DejaVu Sans", fontsize=11, nodesep=0.35, ranksep=0.45, bgcolor="transparent"];
+  node  [fontname="DejaVu Sans", fontsize=10, shape=box, style="rounded,filled", fillcolor="#eef3fb", color="#4a6fa5", penwidth=1.1, margin="0.15,0.07"];
+  edge  [fontname="DejaVu Sans", fontsize=9, color="#4a6fa5", arrowsize=0.7];
+  nodesep=0.25; ranksep=0.25;
+  actors [shape=plaintext, style="", fontsize=9, label=<<table border="0" cellborder="1" cellspacing="4" cellpadding="4">
+    <tr><td bgcolor="#f2eefb"><b>Admin / agent</b><br/>(kpatch, canonical-livepatchd, zypper)</td>
+        <td bgcolor="#eef3fb"><b>Module loader</b><br/>(finit_module)</td>
+        <td bgcolor="#eef3fb"><b>livepatch core</b><br/>(kernel/livepatch)</td></tr>
+    <tr><td bgcolor="#eef3fb"><b>ftrace</b></td>
+        <td bgcolor="#eef3fb"><b>klp_transition_work</b></td>
+        <td bgcolor="#eef3fb"><b>Tasks</b><br/>(TIF_PATCH_PENDING)</td></tr></table>>];
+  s1  [label="1. Admin/agent -> Module loader:\ninsmod livepatch-x.ko", fillcolor="#f2eefb", color="#6b4fa5"];
+  s2  [label="2. Module loader -> Module loader:\nsignature check (MODULE_SIG / lockdown) + vermagic", fillcolor="#fdf3e1", color="#c08a2b"];
+  s3  [label="3. Module loader -> Module loader:\ntaint TAINT_LIVEPATCH (K)"];
+  s4  [label="4. Module loader -> livepatch core:\nmodule_init() -> klp_enable_patch(&patch)"];
+  s5  [label="5. livepatch core -> livepatch core:\nklp_init_patch(): sysfs kobjects,\nold_name resolution via kallsyms"];
+  s6  [label="6. livepatch core -> livepatch core:\nklp_apply_section_relocs() (.klp.rela)"];
+  s7  [label="7. livepatch core -> livepatch core:\npre_patch callbacks (abort on error)"];
+  s8  [label="8. livepatch core -> Tasks:\nklp_init_transition(): patch_state = UNPATCHED, target = PATCHED"];
+  s9  [label="9. livepatch core -> ftrace:\nregister_ftrace_function(ops IPMODIFY) + filter on old_addr"];
+  s10 [label="10. ftrace -> livepatch core (reply):\nNOP -> call trampoline (text_poke)"];
+  s11 [label="11. livepatch core -> Tasks:\nklp_start_transition(): set TIF_PATCH_PENDING"];
+  subgraph cluster_loop {
+    label="loop [every second until convergence]"; style="rounded,dashed"; color="#4a6fa5"; fontsize=9;
+    s12 [label="12. klp_transition_work -> Tasks:\nklp_try_switch_task(): stack_trace_save_tsk_reliable()"];
+    s13 [label="13. Tasks -> klp_transition_work (reply):\nsafe stack -> patch_state = PATCHED"];
+    s14 [label="14. Tasks -> Tasks:\nreturn to user space -> klp_update_patch_state()"];
+    s15 [label="15. klp_transition_work -> Tasks:\nafter 15 attempts: klp_send_signals()\n(fake signal / wake kthread)", fillcolor="#fbe9e7", color="#b5533c"];
+  }
+  s16 [label="16. klp_transition_work -> livepatch core:\nklp_complete_transition()"];
+  s17 [label="17. livepatch core -> livepatch core:\npost_patch callbacks, transition = 0"];
+  s18 [label="18. livepatch core -> Admin/agent (reply):\n/sys/kernel/livepatch/x/enabled = 1, transition = 0", fillcolor="#e6f4ea", color="#3c8d5a"];
+
+  actors -> s1 [style=invis];
+  s1 -> s2 -> s3 -> s4 -> s5 -> s6 -> s7 -> s8 -> s9 -> s10 -> s11 -> s12 -> s13 -> s14 -> s15 -> s16 -> s17 -> s18;
+}

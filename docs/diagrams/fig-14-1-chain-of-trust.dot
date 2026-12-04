@@ -1,0 +1,28 @@
+// Figure 14.1: Chain of trust from UEFI firmware to the livepatch
+digraph chain_of_trust {
+  rankdir=TB;
+  graph [fontname="DejaVu Sans", fontsize=11, nodesep=0.35, ranksep=0.45, bgcolor="transparent"];
+  node  [fontname="DejaVu Sans", fontsize=10, shape=box, style="rounded,filled", fillcolor="#eef3fb", color="#4a6fa5", penwidth=1.1, margin="0.15,0.07"];
+  edge  [fontname="DejaVu Sans", fontsize=9, color="#4a6fa5", arrowsize=0.7];
+
+  fw      [label="UEFI firmware\ndb: Microsoft UEFI CA", fillcolor="#fdf3e1", color="#c08a2b"];
+  moklist [label="MokList\n(keys enrolled with mokutil)", fillcolor="#fdf3e1", color="#c08a2b"];
+  shim    [label="shim (Microsoft-signed)\ncontains the distribution CA"];
+  grub    [label="GRUB2 / systemd-boot\nsigned by the distribution"];
+  kernel  [label="vmlinuz (signed PE/COFF)\n-> lockdown integrity under Secure Boot"];
+  rings   [label="Kernel keyrings\n.builtin_trusted_keys (compiled in)\n.secondary_trusted_keys\n.machine / .platform (db + MOK)", fillcolor="#fdf3e1", color="#c08a2b"];
+  mods    [label="Modules / drivers .ko\n(in-tree, DKMS, out-of-tree)"];
+  lp      [label="livepatch-*.ko\n(kpatch-patch, Canonical,\nSUSE...)"];
+  redir   [label="Functions redirected\nin the running kernel", fillcolor="#e6f4ea", color="#3c8d5a"];
+
+  { rank=same; fw; moklist; }
+
+  fw -> shim [label="verifies"];
+  moklist -> shim [label="additional keys", style=dotted];
+  shim -> grub [label="verifies"];
+  grub -> kernel [label="verifies via shim_lock"];
+  kernel -> rings;
+  rings -> mods [label="verifies the PKCS#7 signature"];
+  rings -> lp [label="same verification"];
+  lp -> redir [label="klp_enable_patch"];
+}

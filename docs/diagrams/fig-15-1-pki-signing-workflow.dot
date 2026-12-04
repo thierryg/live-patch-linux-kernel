@@ -1,0 +1,28 @@
+// Figure 15.1: End-to-end signing workflow with an enterprise PKI (sequence: root CA, signing HSM, CI build, repository, UEFI + shim, kernel)
+digraph pki_signing_workflow {
+  rankdir=TB;
+  graph [fontname="DejaVu Sans", fontsize=11, nodesep=0.35, ranksep=0.45, bgcolor="transparent"];
+  node  [fontname="DejaVu Sans", fontsize=10, shape=box, style="rounded,filled", fillcolor="#eef3fb", color="#4a6fa5", penwidth=1.1, margin="0.15,0.07"];
+  edge  [fontname="DejaVu Sans", fontsize=9, color="#4a6fa5", arrowsize=0.7];
+
+  legend [label="Actors: root CA | signing HSM | CI build | repository | UEFI + shim | kernel", fillcolor="#f2eefb", color="#6b4fa5"];
+  s1  [label="1. Root CA -> Signing HSM:\nSecure Boot certificate (codeSigning)", fillcolor="#fdf3e1", color="#c08a2b"];
+  s2  [label="2. Root CA -> Signing HSM:\nmodule certificate (codeSigning)", fillcolor="#fdf3e1", color="#c08a2b"];
+  once [label="Once per fleet: CA or certificate in db, in MOK, or in the kernel", fillcolor="#f2eefb", color="#6b4fa5"];
+  s3  [label="3. CI build -> CI build:\nbuild + strip the .ko"];
+  s4  [label="4. CI build -> Signing HSM:\nPE hash of vmlinuz / UKI"];
+  s5  [label="5. Signing HSM -> CI build:\nAuthenticode (sbsign)"];
+  s6  [label="6. CI build -> Signing HSM:\nsign-file via pkcs11"];
+  s7  [label="7. Signing HSM -> CI build:\n.ko + CMS signature"];
+  s8  [label="8. CI build -> Repository:\nGPG-signed package"];
+  s9  [label="9. Repository -> UEFI + shim:\ninstallation (dnf / apt verify GPG)"];
+  n9  [label="UEFI + shim: boot; shim, GRUB, vmlinuz\nverified up to db / MOK", fillcolor="#f2eefb", color="#6b4fa5"];
+  s10 [label="10. UEFI + shim -> Kernel:\nstartup, lockdown, MOK to .machine"];
+  n10 [label="Kernel: keyctl padd of a leaf certificate\nif signed by a trusted key", fillcolor="#f2eefb", color="#6b4fa5"];
+  s11 [label="11. Kernel -> Kernel:\ninsmod, signature verification", fillcolor="#e6f4ea", color="#3c8d5a"];
+  s12 [label="12. Kernel -> CI build:\nEKEYREJECTED if the key is missing (dmesg, audit)", fillcolor="#fbe9e7", color="#b5533c"];
+
+  legend -> s1 [style=invis];
+  s1 -> s2 -> once -> s3 -> s4 -> s5 -> s6 -> s7 -> s8 -> s9 -> n9 -> s10 -> n10 -> s11;
+  s11 -> s12 [style=dashed, color="#b5533c"];
+}

@@ -1,0 +1,33 @@
+// Figure 15.2: UEFI Secure Boot key hierarchy with your own keys, down to the kernel keyrings
+digraph uefi_key_hierarchy {
+  rankdir=TB;
+  graph [fontname="DejaVu Sans", fontsize=11, nodesep=0.35, ranksep=0.45, bgcolor="transparent"];
+  node  [fontname="DejaVu Sans", fontsize=10, shape=box, style="rounded,filled", fillcolor="#eef3fb", color="#4a6fa5", penwidth=1.1, margin="0.15,0.07"];
+  edge  [fontname="DejaVu Sans", fontsize=9, color="#4a6fa5", arrowsize=0.7];
+
+  pk    [label="PK - Platform Key\nonly one; owner of the platform", fillcolor="#fdf3e1", color="#c08a2b"];
+  kek   [label="KEK - Key Exchange Keys\nyours + Microsoft KEK CA", fillcolor="#fdf3e1", color="#c08a2b"];
+  dbx   [label="dbx - revocations\nhashes, certificates, SBAT", fillcolor="#fbe9e7", color="#b5533c"];
+  db    [label="db - authorized signatures\nyour cert. + Microsoft UEFI CA\n(option ROM, shim)", fillcolor="#fdf3e1", color="#c08a2b"];
+  boot  [label="shim / systemd-boot / UKI / vmlinuz\nsigned by sbsign with the db key"];
+  orom  [label="GPU / NIC / RAID option ROMs\n(signed by Microsoft UEFI CA)"];
+  shimq [label="shim present?", shape=diamond, style=filled, fillcolor="#ffffff"];
+  mok   [label="MokList - MOK keys", fillcolor="#fdf3e1", color="#c08a2b"];
+  rings [label="Kernel keyrings\n.machine / .platform"];
+  mods  [label="Signed modules and livepatches", fillcolor="#e6f4ea", color="#3c8d5a"];
+
+  { rank=same; dbx; db; }
+
+  pk -> kek [label="signs updates to"];
+  kek -> dbx [label="signs updates to"];
+  kek -> db  [label="signs updates to"];
+  db -> boot [label="authorizes (Authenticode)"];
+  dbx -> boot [label="forbids", style=dotted, color="#b5533c", fontcolor="#b5533c"];
+  db -> orom [label="authorizes"];
+  boot -> shimq;
+  shimq -> mok [label="yes"];
+  shimq -> rings [label="no (direct UKI)"];
+  mok -> rings;
+  db -> rings [label="db certificates\ncopied at boot", style=dotted];
+  rings -> mods [label="verifies"];
+}
